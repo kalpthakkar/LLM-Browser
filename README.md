@@ -1,6 +1,17 @@
-# Tor Browser Automation with Playwright
+# Anonymous ChatGPT Automation with Tor + Playwright
 
-This project provides a modular codebase for automating browser tests using Tor for anonymity, similar to Brave's "Private window with Tor". Each test session gets a fresh Tor identity (new exit node/IP).
+Automate ChatGPT interactions anonymously using Tor for privacy and Playwright for browser automation. Each session gets a fresh Tor identity (new exit node/IP), and all browser storage is cleared between runs.
+
+## Features
+
+- **Anonymous Sessions**: Fresh Tor identity for each session with automatic circuit rotation
+- **Session Lifecycle Management**: Full control over session start, reset, close, and clear operations
+- **Prompt Chains**: Queue multiple prompts with intelligent retry logic and error handling
+- **Robust Response Parsing**: Multi-stage parsing (JSON → Python literals → raw text) with fallback
+- **Anti-Detection Stealth**: JS injection to hide automation signals and spoof user agents
+- **Storage Clearing**: Complete cleanup of cookies, localStorage, sessionStorage, and indexedDB for privacy
+- **Headless Mode Control**: Toggle between visible (debugging) and headless (production) execution
+- **Flexible API**: Simple start/send/close workflow or advanced session reuse patterns
 
 ## Requirements
 
@@ -26,52 +37,156 @@ This project provides a modular codebase for automating browser tests using Tor 
    - Download and install Tor Browser for Windows
    - Note the installation path (e.g., `C:\Users\YourUser\Desktop\Tor Browser\`)
 
-4. **Set TOR_PATH in .env:**
-   - Open `.env` file
-   - Set `TOR_PATH` to the path of `tor.exe`
-   - Example: `TOR_PATH=C:\Users\YourUser\Desktop\Tor Browser\Browser\TorBrowser\Tor\tor.exe`
+4. **Configure .env:**
+   ```
+   TOR_PATH=C:\Users\YourUser\Desktop\Tor Browser\Browser\TorBrowser\Tor\tor.exe
+   ```
 
-## Usage
+## Quick Start
 
-Run the test script:
-```bash
-python test_tor_automation.py
+### Single Prompt
+
+```python
+from chatgpt import ChatGPT
+
+chain = ChatGPT()
+result = chain.prompt_chain(
+    prompts=["What is Python?"],
+    headless=True  # Run in headless mode
+)
+
+if result.success:
+    print(result.responses[0].parsed_text)
+else:
+    print(f"Error: {result.error_message}")
 ```
 
-This will:
-- Start Tor daemon
-- Launch Firefox with Tor proxy
-- Open Google 3 times, each with a new Tor identity
-- Stop everything
+### Prompt Chain with Session Reuse
 
-## Modules
+```python
+chain = ChatGPT()
 
-- `tor_manager.py`: Handles Tor daemon start/stop and identity changes
-- `browser_manager.py`: Manages Playwright browser with Tor proxy
-- `test_tor_automation.py`: Example test script
+result = chain.prompt_chain(
+    prompts=[
+        "Explain quantum computing",
+        "Now explain it for a 5-year-old",
+        "List 3 real-world applications"
+    ],
+    leave_session_opened=True,
+    get_parsed_response=True,
+    allow_retry=True,
+    max_retry=2
+)
 
-## How It Works
+for i, response in enumerate(result.responses, 1):
+    print(f"Prompt {i}: {response.parsed_text}")
 
-- Tor provides SOCKS5 proxy on localhost:9050
-- Playwright Firefox uses this proxy for all traffic
-- Before each test, sends NEWNYM signal to Tor for new circuit (different IP)
-- Browser contexts are isolated for each test
+chain.close_session()
+```
 
-## Customization
+### Advanced: Manual Session Management
 
-- Change `num_tests` in `test_tor_automation.py` for more runs
-- Modify browser options in `BrowserManager.start_browser()`
-- Add your own tests in the loop
+```python
+chain = ChatGPT()
+
+# Start with fresh identity and headless mode
+chain.start_session(fresh_identity=True, headless=True)
+
+# Send prompts
+response = chain.send_prompt("Hello, how are you?")
+print(response.parsed_text)
+
+# Reset with new Tor identity if needed
+chain.reset_session(fresh_identity=True, headless=True)
+
+# Clear session storage (cookies, localStorage, etc.)
+chain.clear_session()
+
+# Close everything
+chain.close_session()
+```
+
+## Core Modules
+
+- **`chatgpt.py`**: Main automation class managing browser, Tor, and ChatGPT interactions
+- **`browser_manager.py`**: Browser lifecycle with Tor proxy and anti-detection stealth
+- **`tor_manager.py`**: Tor daemon control and identity rotation
+- **`chatgpt_interact.py`**: Low-level ChatGPT page interactions and response polling
+- **`core/description_parser.py`**: Response parsing and formatting (JSON, Python literals, fallback)
+- **`core/models.py`**: Data models for prompts, responses, and chains
+
+## Architecture
+
+```
+Browser Session Flow:
+start_session() → Launch Tor + Firefox + Stealth JS
+    ↓
+send_prompt() / prompt_chain() → Queue and execute prompts
+    ↓
+Response Parsing → Multi-stage parse (JSON → Python → raw text)
+    ↓
+clear_session() → Wipe all storage (optional)
+    ↓
+reset_session() / close_session() → Cleanup
+```
+
+## Configuration
+
+### Headless Mode
+
+- `headless=True` (default): Production mode, browser runs invisibly
+- `headless=False`: Debugging mode, browser visible for inspection
+
+```python
+chain.start_session(fresh_identity=True, headless=False)  # See what's happening
+```
+
+### Retry Logic
+
+```python
+result = chain.prompt_chain(
+    prompts=["Your prompt"],
+    allow_retry=True,      # Enable retries
+    max_retry=3,           # Max 3 attempts per prompt
+    reset_on_first_failure=True  # Reset Tor identity on failure
+)
+```
+
+### Response Parsing
+
+Responses are parsed in stages:
+1. **JSON parsing**: Try to extract structured JSON
+2. **Python literals**: Fallback to Python literal evaluation
+3. **Raw text**: Return unparsed response if all else fails
+
+Access parsed response:
+```python
+response = chain.send_prompt("Your prompt")
+print(response.parsed_text)  # Clean, parsed response
+print(response.raw_response)  # Original response
+```
 
 ## Notes
 
-- First run may take longer as Tor bootstraps
-- Ensure no firewall blocks Tor ports (9050, 9051)
-- For production, handle exceptions and logging better
-- Tor exit nodes cycle automatically, providing geo diversity
+- First Tor bootstrap may take 20-40 seconds
+- Each session starts with a fresh Tor circuit (new IP)
+- Browser storage is isolated between sessions
+- For production, implement proper error handling and logging
+- Respect rate limits when automating ChatGPT queries
 
 ## Troubleshooting
 
-- If Tor fails to start: Check TOR_PATH and permissions
-- If browser fails: Ensure Playwright browsers installed
-- If connection fails: Wait longer for Tor bootstrap or check internet
+- **Tor fails to start**: Check TOR_PATH in .env and file permissions
+- **Browser won't launch**: Ensure Playwright browsers installed (`python -m playwright install`)
+- **Response parsing fails**: Check parsed_text vs raw_response to diagnose
+- **Tor connection timeout**: Increase bootstrap wait time or check internet connection
+- **ChatGPT detection**: Add delays, vary user agents, check stealth JS injection
+
+## Environment Variables
+
+Add to `.env`:
+```
+TOR_PATH=<path_to_tor.exe>
+```
+
+That's it! Tor and browser paths are auto-detected.
