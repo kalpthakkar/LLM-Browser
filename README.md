@@ -37,10 +37,16 @@ Automate ChatGPT interactions anonymously using Tor for privacy and Playwright f
    - Download and install Tor Browser for Windows
    - Note the installation path (e.g., `C:\Users\YourUser\Desktop\Tor Browser\`)
 
-4. **Configure .env:**
-   ```
-   TOR_PATH=C:\Users\YourUser\Desktop\Tor Browser\Browser\TorBrowser\Tor\tor.exe
-   ```
+4. **Configure environment:**
+   - Copy `.env.example` to `.env`:
+     ```bash
+     cp .env.example .env
+     ```
+   - Edit `.env` and set `TOR_PATH` to your Tor Browser installation:
+     ```
+     TOR_PATH=C:\Users\YourUser\Tor Browser\Browser\TorBrowser\Tor\tor.exe
+     ```
+   - **⚠️ IMPORTANT**: Never commit `.env` to version control (it's in `.gitignore`)
 
 ## Quick Start
 
@@ -184,9 +190,23 @@ print(response.raw_response)  # Original response
 
 ## Environment Variables
 
-Add to `.env`:
-```
-TOR_PATH=<path_to_tor.exe>
-```
+All environment variables are managed via `.env` file (git-ignored for security):
 
-That's it! Tor and browser paths are auto-detected.
+1. **Copy the example:**
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Edit `.env` with your values:**
+   ```
+   TOR_PATH=C:\Users\YourUser\Tor Browser\Browser\TorBrowser\Tor\tor.exe
+   ```
+
+3. **Never commit `.env`** - it's automatically ignored by `.gitignore`
+
+### Available Variables
+
+| Variable | Required | Description | Example |
+|----------|----------|-------------|---------|
+| `TOR_PATH` | Yes | Path to `tor.exe` from Tor Browser | `C:/Users/User/Tor Browser/.../tor.exe` |
+| `FIREFOX_PATH` | No | Custom Firefox ESR binary (advanced) | `C:/Program Files/Firefox/firefox.exe` |
